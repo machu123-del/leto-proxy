@@ -6,26 +6,26 @@ import random
 import time
 import os
 import threading
+import json
 
 # ==== CONFIG ====
-GNEWS_API_KEY = "edf91288b47ef1a21b4c3156723b32cc"  # your GNews key
+GNEWS_API_KEY = os.environ.get("GNEWS_API_KEY")  # From Render env vars
 FIREBASE_DB_URL = "https://lenux-app-default-rtdb.asia-southeast1.firebasedatabase.app"
-FILENAME = "serviceAccountKey.json"
-POST_INTERVAL = 3600  # seconds (1 hour) — change to 10 for testing
+POST_INTERVAL = 3600  # 1 hour
 # ================
 
-# 🔍 Search for Firebase key anywhere on C:\
-import os
-FIREBASE_CRED_PATH = os.path.join(os.path.dirname(__file__), "serviceAccountKey.json")
-print(f"✅ Using service account key from: {FIREBASE_CRED_PATH}")
+# 🔹 Load Firebase credentials from environment variable
+service_account_json = os.environ.get("SERVICE_ACCOUNT_JSON")
+if not service_account_json:
+    raise ValueError("❌ Missing SERVICE_ACCOUNT_JSON environment variable")
 
-
+service_account_dict = json.loads(service_account_json)
 
 # Initialize Flask
 app = Flask(__name__)
 
 # Initialize Firebase
-cred = credentials.Certificate(FIREBASE_CRED_PATH)
+cred = credentials.Certificate(service_account_dict)
 firebase_admin.initialize_app(cred, {
     "databaseURL": FIREBASE_DB_URL
 })
@@ -37,7 +37,11 @@ def get_random_author():
 
 def post_news():
     try:
-        url = f"https://gnews.io/api/v4/top-headlines?category=general&lang=en&country=us&apikey=edf91288b47ef1a21b4c3156723b32cc"
+        if not GNEWS_API_KEY:
+            print("❌ Missing GNEWS_API_KEY environment variable")
+            return
+
+        url = f"https://gnews.io/api/v4/top-headlines?category=general&lang=en&country=us&apikey={GNEWS_API_KEY}"
         res = requests.get(url)
         data = res.json()
 
@@ -74,4 +78,4 @@ def fetch_news():
 if __name__ == "__main__":
     # Start auto-post loop in background
     threading.Thread(target=auto_post_loop, daemon=True).start()
-    app.run(port=5000, debug=True)
+    app.run(host="0.0.0.0", port=5000)
